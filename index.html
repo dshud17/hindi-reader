@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personal Hindi Tone Reader</title>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  padding: 15px;
+  background: #f4f4f4;
+  transition: 0.3s;
+  margin: 0;
+}
+
+.dark {
+  background: #121212;
+  color: white;
+}
+
+h2 {
+  text-align: center;
+}
+
+textarea {
+  width: 100%;
+  height: 150px;
+  padding: 10px;
+  font-size: 16px;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+.controls {
+  margin-top: 10px;
+  text-align: center;
+}
+
+button {
+  margin: 5px;
+  padding: 6px 10px;
+}
+
+input[type=range] {
+  width: 120px;
+}
+
+#display {
+  margin-top: 20px;
+  line-height: 1.8;
+  font-size: 20px;
+  cursor: pointer;
+  scroll-behavior: smooth;
+
+  /* IMPORTANT FOR AUTO WRAP */
+  white-space: normal;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.highlight {
+  background: yellow;
+  color: black;
+}
+
+.dark .highlight {
+  background: orange;
+}
+
+</style>
+</head>
+
+<body>
+
+<h2>Hindi Tone Smart Reader</h2>
+
+<textarea id="textInput" placeholder="Paste Hindi / English / Hinglish text here..."></textarea>
+
+<div class="controls">
+
+<button onclick="play()">▶ Play</button>
+<button onclick="pause()">⏸ Pause</button>
+<button onclick="resume()">⏯ Resume</button>
+<button onclick="stop()">⏹ Stop</button>
+<button onclick="clearText()">🗑 Clear</button>
+<button onclick="toggleDark()">🌙 Dark</button>
+
+<br><br>
+
+Speed:
+<input type="range" min="0.5" max="2" step="0.1" value="1" id="speed">
+
+Zoom:
+<input type="range" min="14" max="50" value="20" id="zoom" oninput="changeZoom()">
+
+</div>
+
+<div id="display"></div>
+
+<script>
+
+let sentences = [];
+let currentIndex = 0;
+let utterance;
+let voices = [];
+
+function loadVoices() {
+  voices = speechSynthesis.getVoices();
+}
+speechSynthesis.onvoiceschanged = loadVoices;
+
+function getHindiVoice() {
+  return voices.find(v => v.lang.includes('hi')) || voices[0];
+}
+
+function prepareText() {
+  let text = document.getElementById("textInput").value.trim();
+  sentences = text.match(/[^.!?]+[.!?]*/g);
+
+  let display = document.getElementById("display");
+  display.innerHTML = "";
+
+  if (!sentences) return;
+
+  sentences.forEach((s, i) => {
+    let span = document.createElement("span");
+    span.innerText = s + " ";
+    span.style.display = "inline";
+    span.onclick = () => {
+      speechSynthesis.cancel();
+      currentIndex = i;
+      speak();
+    };
+    display.appendChild(span);
+  });
+}
+
+function speak() {
+  if (!sentences || currentIndex >= sentences.length) return;
+
+  utterance = new SpeechSynthesisUtterance(sentences[currentIndex]);
+  utterance.voice = getHindiVoice();
+  utterance.rate = document.getElementById("speed").value;
+
+  utterance.onend = function() {
+    removeHighlight();
+    currentIndex++;
+    speak();
+  };
+
+  highlightSentence(currentIndex);
+  autoScrollToSentence(currentIndex);
+  speechSynthesis.speak(utterance);
+}
+
+function play() {
+  speechSynthesis.cancel();
+  prepareText();
+  currentIndex = 0;
+  speak();
+}
+
+function pause() {
+  speechSynthesis.pause();
+}
+
+function resume() {
+  speechSynthesis.resume();
+}
+
+function stop() {
+  speechSynthesis.cancel();
+  removeHighlight();
+}
+
+function clearText() {
+  document.getElementById("textInput").value = "";
+  document.getElementById("display").innerHTML = "";
+  speechSynthesis.cancel();
+}
+
+function highlightSentence(index) {
+  removeHighlight();
+  let spans = document.getElementById("display").children;
+  if (spans[index]) {
+    spans[index].classList.add("highlight");
+  }
+}
+
+function removeHighlight() {
+  let spans = document.getElementById("display").children;
+  for (let span of spans) {
+    span.classList.remove("highlight");
+  }
+}
+
+function autoScrollToSentence(index) {
+  let spans = document.getElementById("display").children;
+  if (spans[index]) {
+    spans[index].scrollIntoView({
+      behavior: "smooth",
+      block: "center"
+    });
+  }
+}
+
+function changeZoom() {
+  let size = document.getElementById("zoom").value + "px";
+  document.getElementById("display").style.fontSize = size;
+}
+
+function toggleDark() {
+  document.body.classList.toggle("dark");
+}
+
+</script>
+
+</body>
+</html>
